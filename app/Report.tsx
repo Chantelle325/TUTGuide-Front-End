@@ -1,11 +1,11 @@
 // app/ReportScreen.tsx
-import Footer from '@/app/Footer';
-import { ThemedText } from '@/components/ThemedText';
-import { Feather } from '@expo/vector-icons';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import * as ImagePicker from 'expo-image-picker';
-import { Stack, useRouter } from 'expo-router';
-import React, { useEffect, useState } from 'react';
+import Footer from "@/app/Footer";
+import { ThemedText } from "@/components/ThemedText";
+import { Feather } from "@expo/vector-icons";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as ImagePicker from "expo-image-picker";
+import { Stack, useRouter } from "expo-router";
+import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -18,27 +18,36 @@ import {
   TouchableOpacity,
   TouchableWithoutFeedback,
   View,
-} from 'react-native';
-import API from './api';
+} from "react-native";
+import API from "./api";
 
 export default function ReportScreen() {
-  const [report, setReport] = useState('');
-  const [token, setToken] = useState('');
+  const [report, setReport] = useState("");
+  const [token, setToken] = useState("");
   const [loading, setLoading] = useState(true);
   const [attachment, setAttachment] = useState<string | null>(null);
+  const [darkModeEnabled, setDarkModeEnabled] = useState(false);
   const router = useRouter();
 
   const MAX_LENGTH = 250;
 
+  // Helper to select light/dark color
+  const themeColor = (light: string, dark: string) =>
+    darkModeEnabled ? dark : light;
+
   useEffect(() => {
-    AsyncStorage.getItem('userToken').then((storedToken) => {
-      if (!storedToken) {
-        router.replace('/');
-      } else {
-        setToken(storedToken);
-      }
+    const loadData = async () => {
+      const storedToken = await AsyncStorage.getItem("userToken");
+      const dark = await AsyncStorage.getItem("darkModeEnabled");
+
+      if (!storedToken) router.replace("/");
+      else setToken(storedToken);
+
+      setDarkModeEnabled(dark === "true");
       setLoading(false);
-    });
+    };
+
+    loadData();
   }, []);
 
   const pickFile = async () => {
@@ -49,60 +58,68 @@ export default function ReportScreen() {
         quality: 0.7,
       });
 
-      if (!result.canceled) {
-        setAttachment(result.assets[0].uri);
-      }
+      if (!result.canceled) setAttachment(result.assets[0].uri);
     } catch (error) {
-      console.error('File pick error:', error);
-      Alert.alert('Error', 'Failed to pick file');
+      console.error("File pick error:", error);
+      Alert.alert("Error", "Failed to pick file");
     }
   };
 
   const handleSubmit = async () => {
     if (!report.trim() && !attachment) {
-      Alert.alert('Error', 'Please write a report or attach a file.');
+      Alert.alert("Error", "Please write a report or attach a file.");
       return;
     }
     if (!token) {
-      Alert.alert('Error', 'No authorization token found.');
+      Alert.alert("Error", "No authorization token found.");
       return;
     }
 
     try {
       const formData = new FormData();
-      formData.append('feedback_message', report);
+      formData.append("feedback_message", report);
 
       if (attachment) {
-        formData.append('attachment', {
+        formData.append("attachment", {
           uri: attachment,
-          name: 'report_image.jpg', // you can extract filename from URI if needed
-          type: 'image/jpeg',
+          name: "report_image.jpg",
+          type: "image/jpeg",
         } as any);
       }
 
-      const response = await API.post('/feedback/reports', formData, {
+      const response = await API.post("/feedback/reports", formData, {
         headers: {
           Authorization: `Bearer ${token}`,
-          'Content-Type': 'multipart/form-data',
+          "Content-Type": "multipart/form-data",
         },
       });
 
       if (response.status === 201) {
-        Alert.alert('Success', 'Your report has been sent to the admin.');
-        setReport('');
+        Alert.alert("Success", "Your report has been sent to the admin.");
+        setReport("");
         setAttachment(null);
         router.back();
       }
     } catch (err: any) {
       console.error(err.response?.data || err.message);
-      Alert.alert('Error', err.response?.data?.message || 'Failed to send report');
+      Alert.alert(
+        "Error",
+        err.response?.data?.message || "Failed to send report"
+      );
     }
   };
 
   if (loading)
     return (
-      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-        <ActivityIndicator size="large" color="#000" />
+      <View
+        style={{
+          flex: 1,
+          justifyContent: "center",
+          alignItems: "center",
+          backgroundColor: themeColor("#fff", "#121212"),
+        }}
+      >
+        <ActivityIndicator size="large" color={themeColor("#000", "#fff")} />
       </View>
     );
 
@@ -111,38 +128,94 @@ export default function ReportScreen() {
       <Stack.Screen options={{ headerShown: false }} />
 
       <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
-        <View style={styles.wrapper}>
+        <View
+          style={[
+            styles.wrapper,
+            { backgroundColor: themeColor("#fff", "#121212") },
+          ]}
+        >
           {/* HEADER */}
-          <View style={styles.header}>
-            <ThemedText style={styles.headerTitle}>Report an Issue</ThemedText>
+          <View
+            style={[
+              styles.header,
+              {
+                backgroundColor: themeColor("#fff", "#121212"),
+                borderBottomColor: themeColor("#eee", "#333"),
+              },
+            ]}
+          >
+            <ThemedText
+              style={[
+                styles.headerTitle,
+                { color: themeColor("#000", "#fff") },
+              ]}
+            >
+              Report an Issue
+            </ThemedText>
           </View>
 
           {/* SCROLLABLE CONTENT */}
-          <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
+          <ScrollView
+            contentContainerStyle={styles.scrollContent}
+            keyboardShouldPersistTaps="handled"
+          >
             <View style={styles.inputContainer}>
               <TextInput
-                style={styles.textArea}
+                style={[
+                  styles.textArea,
+                  {
+                    backgroundColor: themeColor("#f5f5f5", "#1b1b1b"),
+                    color: themeColor("#000", "#fff"),
+                    borderColor: themeColor("#ccc", "#555"),
+                  },
+                ]}
                 placeholder="Describe the issue or feedback..."
-                placeholderTextColor="#555"
+                placeholderTextColor={themeColor("#555", "#aaa")}
                 value={report}
                 onChangeText={(text) => setReport(text.slice(0, MAX_LENGTH))}
                 multiline
               />
-              <Text style={styles.charCount}>{MAX_LENGTH - report.length}</Text>
+              <Text
+                style={[
+                  styles.charCount,
+                  { color: themeColor("#555", "#ccc") },
+                ]}
+              >
+                {MAX_LENGTH - report.length}
+              </Text>
 
               <TouchableOpacity onPress={pickFile} style={styles.iconWrapper}>
-                <Feather name="paperclip" size={22} color="#000" />
+                <Feather
+                  name="paperclip"
+                  size={22}
+                  color={themeColor("#000", "#fff")}
+                />
               </TouchableOpacity>
             </View>
 
-            {attachment && <Image source={{ uri: attachment }} style={styles.preview} />}
+            {attachment && (
+              <Image source={{ uri: attachment }} style={styles.preview} />
+            )}
 
-            <TouchableOpacity style={styles.submitButton} onPress={handleSubmit} disabled={!token}>
-              <ThemedText style={styles.submitText}>Submit Report</ThemedText>
+            <TouchableOpacity
+              style={[
+                styles.submitButton,
+                { backgroundColor: themeColor("#000", "#fff") },
+              ]}
+              onPress={handleSubmit}
+              disabled={!token}
+            >
+              <ThemedText
+                style={[
+                  styles.submitText,
+                  { color: themeColor("#fff", "#fff") },
+                ]}
+              >
+                Submit Report
+              </ThemedText>
             </TouchableOpacity>
           </ScrollView>
 
-          {/* FIXED FOOTER */}
           <Footer />
         </View>
       </TouchableWithoutFeedback>
@@ -151,70 +224,39 @@ export default function ReportScreen() {
 }
 
 const styles = StyleSheet.create({
-  wrapper: { flex: 1, backgroundColor: 'white' },
+  wrapper: { flex: 1 },
   header: {
     paddingTop: 50,
     paddingBottom: 20,
-    backgroundColor: 'white',
     borderBottomWidth: 1,
-    borderBottomColor: '#eee',
-    alignItems: 'center',
+    alignItems: "center",
   },
-  headerTitle: {
-    fontSize: 22,
-    fontWeight: '700',
-    color: '#000',
-  },
-  scrollContent: {
-    padding: 20,
-    paddingBottom: 20,
-  },
-  inputContainer: {
-    position: 'relative',
-    marginBottom: 15,
-  },
+  headerTitle: { fontSize: 22, fontWeight: "700" },
+  scrollContent: { padding: 20, paddingBottom: 20 },
+  inputContainer: { position: "relative", marginBottom: 15 },
   textArea: {
     height: 150,
-    backgroundColor: '#f5f5f5',
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#ccc',
     padding: 15,
     fontSize: 16,
-    color: '#000',
-    textAlignVertical: 'top',
+    textAlignVertical: "top",
     paddingRight: 40,
   },
-  charCount: {
-    position: 'absolute',
-    left: 10,
-    bottom: 10,
-    fontSize: 12,
-    color: '#555',
-  },
-  iconWrapper: {
-    position: 'absolute',
-    right: 10,
-    bottom: 5,
-  },
+  charCount: { position: "absolute", left: 10, bottom: 10, fontSize: 12 },
+  iconWrapper: { position: "absolute", right: 10, bottom: 5 },
   preview: {
     marginTop: 10,
     width: 100,
     height: 100,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#ccc',
   },
   submitButton: {
     marginTop: 20,
     padding: 15,
-    backgroundColor: '#000',
     borderRadius: 12,
-    alignItems: 'center',
+    alignItems: "center",
   },
-  submitText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#fff',
-  },
+  submitText: { fontSize: 16, fontWeight: "600" },
 });
